@@ -80,14 +80,18 @@ INSTALLED_BIN=0
 if [ "$BUILD_FROM_SOURCE" != "1" ]; then
   RELEASE_URL="https://github.com/${REPO_SLUG}/releases/latest/download/topaz-4k-linux-x86_64"
   echo "Checking prebuilt release binary: $RELEASE_URL"
-  if curl -fsSL --max-time 30 -o /usr/local/bin/topaz-4k "$RELEASE_URL" 2>/dev/null; then
-    chmod +x /usr/local/bin/topaz-4k
-    if /usr/local/bin/topaz-4k --version >/dev/null 2>&1; then
+  TMP_BIN="/tmp/topaz-4k.$$.tmp"
+  if curl -fsSL --max-time 30 -o "$TMP_BIN" "$RELEASE_URL" 2>/dev/null; then
+    chmod +x "$TMP_BIN"
+    if "$TMP_BIN" --version >/dev/null 2>&1; then
+      mv -f "$TMP_BIN" /usr/local/bin/topaz-4k
       INSTALLED_BIN=1
       echo "Installed prebuilt /usr/local/bin/topaz-4k ($(/usr/local/bin/topaz-4k --version))"
     else
-      rm -f /usr/local/bin/topaz-4k
+      rm -f "$TMP_BIN"
     fi
+  else
+    rm -f "$TMP_BIN"
   fi
 fi
 
@@ -98,7 +102,9 @@ if [ "$INSTALLED_BIN" != "1" ]; then
   fi
   export PATH="$HOME/.cargo/bin:$PATH"
   (cd "$REPO_DIR" && cargo build --release --locked 2>/dev/null || cargo build --release)
-  install -m 755 "$REPO_DIR/target/release/topaz-4k" /usr/local/bin/topaz-4k
+  cp -f "$REPO_DIR/target/release/topaz-4k" /tmp/topaz-4k.built
+  chmod +x /tmp/topaz-4k.built
+  mv -f /tmp/topaz-4k.built /usr/local/bin/topaz-4k
   echo "Built and installed /usr/local/bin/topaz-4k ($(/usr/local/bin/topaz-4k --version))"
 fi
 
