@@ -1,6 +1,6 @@
 [package]
 name = "topaz-4k-rs"
-version = "0.3.0"
+version = "0.3.2"
 edition = "2024"
 description = "Ultra-fast single-binary Rust server & CLI for Topaz Video AI 4K upscaling (Google Colab GPU / Linux Docker / Windows / macOS)"
 license = "MIT"

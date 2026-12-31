@@ -540,12 +540,12 @@ fn windows_program_roots() -> Vec<PathBuf> {
 
 fn video_model_dir_candidates(prefer_tv7: bool) -> Vec<PathBuf> {
     let mut dirs = Vec::new();
-    for key in ["TVAI_MODEL_DIR", "TVAI_MODEL_DATA_DIR"] {
-        if let Ok(v) = env::var(key)
-            && !v.trim().is_empty()
-        {
-            dirs.push(PathBuf::from(v.trim()));
-        }
+    // Only TVAI_MODEL_DIR overrides the model JSON definition directory.
+    // TVAI_MODEL_DATA_DIR is the writable weight cache (e.g. /models or Google Drive) and is checked last.
+    if let Ok(v) = env::var("TVAI_MODEL_DIR")
+        && !v.trim().is_empty()
+    {
+        dirs.push(PathBuf::from(v.trim()));
     }
 
     #[cfg(target_os = "windows")]
@@ -606,15 +606,26 @@ fn video_model_dir_candidates(prefer_tv7: bool) -> Vec<PathBuf> {
         dirs.push(PathBuf::from("/models"));
     }
 
+    if let Ok(v) = env::var("TVAI_MODEL_DATA_DIR")
+        && !v.trim().is_empty()
+    {
+        dirs.push(PathBuf::from(v.trim()));
+    }
+
     dirs
 }
 
 fn scan_video_models(prefer_tv7: bool) -> (Option<String>, Vec<ModelEntry>, Vec<String>) {
-    for dir in video_model_dir_candidates(prefer_tv7) {
+    scan_video_models_in(&video_model_dir_candidates(prefer_tv7))
+}
+
+fn scan_video_models_in(candidates: &[PathBuf]) -> (Option<String>, Vec<ModelEntry>, Vec<String>) {
+    let mut fallback: Option<(String, Vec<String>)> = None;
+    for dir in candidates {
         if !dir.is_dir() {
             continue;
         }
-        let Ok(entries) = fs::read_dir(&dir) else {
+        let Ok(entries) = fs::read_dir(dir) else {
             continue;
         };
         let mut models = Vec::new();
@@ -672,7 +683,15 @@ fn scan_video_models(prefer_tv7: bool) -> (Option<String>, Vec<ModelEntry>, Vec<
         }
         models.sort_by(|a, b| a.id.cmp(&b.id));
         weights.sort();
-        return (Some(dir.to_string_lossy().into_owned()), models, weights);
+        if !models.is_empty() {
+            return (Some(dir.to_string_lossy().into_owned()), models, weights);
+        }
+        if fallback.is_none() {
+            fallback = Some((dir.to_string_lossy().into_owned(), weights));
+        }
+    }
+    if let Some((dir, weights)) = fallback {
+        return (Some(dir), Vec::new(), weights);
     }
     (None, Vec::new(), Vec::new())
 }
@@ -680,6 +699,25 @@ fn scan_video_models(prefer_tv7: bool) -> (Option<String>, Vec<ModelEntry>, Vec<
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn scan_models_skips_weight_only_data_dir() {
+        let base = std::env::temp_dir().join(format!("topaz_4k_scan_test_{}", std::process::id()));
+        let data_dir = base.join("models_cache");
+        let def_dir = base.join("opt_models");
+        let _ = fs::remove_dir_all(&base);
+        fs::create_dir_all(&data_dir).unwrap();
+        fs::create_dir_all(&def_dir).unwrap();
+        fs::write(data_dir.join("prob-v4.tz"), b"weights").unwrap();
+        fs::write(def_dir.join("prob-4.json"), br#"{"displayName":"Proteus v4","shortName":"prob-4"}"#).unwrap();
+
+        let (found_dir, models, _) = scan_video_models_in(&[data_dir, def_dir.clone()]);
+        assert_eq!(found_dir.as_deref(), Some(def_dir.to_string_lossy().as_ref()));
+        assert_eq!(models.len(), 1);
+        assert_eq!(models[0].id, "prob-4");
+
+        let _ = fs::remove_dir_all(&base);
+    }
 
     #[test]
     fn defaults_select_colab_t4_gpu_when_linux() {
