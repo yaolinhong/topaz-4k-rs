@@ -1,0 +1,25 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - name: Run Rust unit & integration tests (warnings denied)
+        env:
+          RUSTFLAGS: "-D warnings"
+        run: cargo test
+      - name: Run clippy
+        run: cargo clippy --all-targets -- -D warnings
+      - name: Validate Colab setup script & Notebook JSON
+        run: |
+          bash -n scripts/colab_setup.sh
+          python3 -c 'import json; nb=json.load(open("colab/Topaz_4K_Colab.ipynb")); assert nb["nbformat"]==4 and len(nb["cells"])>=4'

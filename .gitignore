@@ -1,0 +1,13 @@
+/target
+/dist
+/.web_uploads
+/.web_outputs
+/data
+/auth
+/models
+*.deb
+*.tz
+*.mp4
+*.mov
+*.log
+.DS_Store

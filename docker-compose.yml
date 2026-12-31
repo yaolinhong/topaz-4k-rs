@@ -1,0 +1,27 @@
+services:
+  topaz-4k:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: topaz-4k-rs:latest
+    container_name: topaz-4k-rs
+    platform: linux/amd64
+    restart: unless-stopped
+    ports:
+      - "0.0.0.0:${PORT:-9878}:9878"
+    environment:
+      - PORT=9878
+      - TVAI_MODEL_DATA_DIR=/models
+      - TOPYAZ_DEFAULT_PROXY=${TOPYAZ_DEFAULT_PROXY:-}
+    volumes:
+      - ./data/models:/models
+      - ./data/auth:/auth:ro
+      - ./data/uploads:/app/.web_uploads
+      - ./data/outputs:/app/.web_outputs
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]

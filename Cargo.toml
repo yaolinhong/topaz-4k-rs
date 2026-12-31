@@ -1,0 +1,26 @@
+[package]
+name = "topaz-4k-rs"
+version = "0.3.0"
+edition = "2024"
+description = "Ultra-fast single-binary Rust server & CLI for Topaz Video AI 4K upscaling (Google Colab GPU / Linux Docker / Windows / macOS)"
+license = "MIT"
+repository = "https://github.com/yaolinhong/topaz-4k-rs"
+
+[[bin]]
+name = "topaz-4k"
+path = "src/main.rs"
+
+[dependencies]
+axum = { version = "0.8", default-features = false, features = ["http1", "json", "query", "tokio", "matched-path"] }
+bytes = "1"
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-util", "fs", "process", "sync", "time", "signal"] }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+panic = "abort"
+strip = true
