@@ -1223,6 +1223,23 @@ impl KernelPool {
         if !status.success() {
             let code = status.code().unwrap_or(-1);
             let lines = err_lines.lock().unwrap();
+            // On Linux with newer NVIDIA drivers (e.g. CUDA 13 / 580+), Topaz 5.x bundled ONNX Runtime
+            // occasionally throws `CUDA failure 4: driver shutting down` inside static C++ atexit
+            // destructors AFTER FFmpeg has already finished encoding and finalized the MP4 muxer.
+            // Accept exit only when both the teardown signature and `muxing overhead:` are present
+            // and the output MP4 file on disk is non-empty and probe-valid.
+            if is_harmless_cuda_teardown(&lines)
+                && let Some(out_arg) = args.last()
+                && probe_media(Path::new(out_arg), req.kernel.ffprobe_path.as_deref().map(Path::new))
+                    .width
+                    .is_some()
+            {
+                let mut g = handle.inner.lock().unwrap();
+                g.tasks[task_idx].push_log(
+                    "[Rust内核] 检测到 ONNX Runtime CUDA 退出析构告警，已核验输出封装完整，正常继续".into(),
+                );
+                return Ok(());
+            }
             return Err(extract_error_hint(&lines, code));
         }
         Ok(())
@@ -1241,6 +1258,15 @@ fn parse_percent(line: &str) -> Option<u8> {
         .rev()
         .collect();
     digits.parse::<u8>().ok()
+}
+
+fn is_harmless_cuda_teardown(lines: &[String]) -> bool {
+    let has_muxed = lines.iter().any(|l| l.contains("muxing overhead:"));
+    let has_cuda_shutdown = lines.iter().any(|l| {
+        l.contains("CUDA failure 4: driver shutting down")
+            || l.contains("cudaEventDestroy")
+    });
+    has_muxed && has_cuda_shutdown
 }
 
 fn extract_error_hint(lines: &[String], code: i32) -> String {

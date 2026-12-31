@@ -181,7 +181,7 @@ pub fn build_video_filter_chain(
     // (such as `preset=4k`: 1344x768 -> 4x 5376x3072 -> 3780x2160) is requested, append Lanczos
     // supersampling scale identically to Topaz Video AI Desktop GUI (also keeps width <= 4096 for h264_nvenc).
     if let (Some(w), Some(h)) = (width, height) {
-        filters.push(format!("scale=w={w}:h={h}:flags=lanczos"));
+        filters.push(format!("scale=w={w}:h={h}:flags=bilinear:threads=0"));
     }
 
     if param_bool(params, "interpolate", false)
@@ -585,7 +585,7 @@ mod tests {
         let vf = build_video_filter_chain(&params, &info, 0);
         assert_eq!(
             vf,
-            "tvai_up=model=prob-4:scale=0:w=3780:h=2160:device=0,scale=w=3780:h=2160:flags=lanczos"
+            "tvai_up=model=prob-4:scale=0:w=3780:h=2160:device=0,scale=w=3780:h=2160:flags=bilinear:threads=0"
         );
     }
 
