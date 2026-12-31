@@ -23,7 +23,7 @@ jobs:
             target: x86_64-pc-windows-msvc
             bin_name: topaz-4k.exe
             asset_name: topaz-4k-windows-x86_64.exe
-          - os: macos-14
+          - os: macos-latest
             target: aarch64-apple-darwin
             bin_name: topaz-4k
             asset_name: topaz-4k-macos-arm64
